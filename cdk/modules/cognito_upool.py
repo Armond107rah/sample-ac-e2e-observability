@@ -135,7 +135,7 @@ class CognitoUserPool(Construct):
         # Use Fn.Select + Fn.Split on account ID to avoid unresolved tokens
         addr_hash = hashlib.sha256(self.node.addr.encode()).hexdigest()[:12]
         sanitized_name = re.sub(r'[^a-z0-9-]', '', stack.stack_name.lower())
-        domain_prefix = f"{sanitized_name}-{addr_hash}"
+        domain_prefix = f"{sanitized_name}-{stack.account}-{addr_hash}"
         if LEGACY_UPOOL_NAME:
             domain_prefix = (
                 f"{stack.stack_name.replace('_', '').lower()}"

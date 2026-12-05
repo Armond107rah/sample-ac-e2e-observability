@@ -86,25 +86,52 @@ class AgentCoreGateway(Construct):
             description="Allow all actions on specific gateway (development only)",
             validation_mode=_agentcore_alpha.PolicyValidationMode.IGNORE_ALL_FINDINGS
         )
-        # Grant evaluate permissions to the gateway role
-        self.gateway.role.add_to_principal_policy(iam.PolicyStatement(
-            actions=["bedrock-agentcore:GetPolicyEngine"],
-            resources=[policy_engine.policy_engine_arn]
-        ))
-        self.gateway.role.add_to_principal_policy(iam.PolicyStatement(
-            actions=["bedrock-agentcore:AuthorizeAction", "bedrock-agentcore:PartiallyAuthorizeActions"],
-            resources=[policy_engine.policy_engine_arn, self.gateway.gateway_arn]
-        ))
-        # Grant gateway role permission to get workload access tokens
-        self.gateway.role.add_to_principal_policy(iam.PolicyStatement(
-            actions=["bedrock-agentcore:GetWorkloadAccessToken"],
-            resources=[
-                f"arn:aws:bedrock-agentcore:{stack.region}:{stack.account}"
-                f":workload-identity-directory/default",
-                f"arn:aws:bedrock-agentcore:{stack.region}:{stack.account}"
-                f":workload-identity-directory/default/workload-identity/*",
-            ],
-        ))
+        # AgentCore assumes the gateway role during creation and calls
+        # AuthorizeAction on both the policy engine and the new gateway.
+        # The gateway id is assigned inside that create call, so the gateway
+        # ARN cannot be a CloudFormation reference here (that would cycle).
+        # A gateway/* resource covers the id that does not exist yet.
+        read_engine_policy = iam.CfnPolicy(
+            self,
+            "GatewayReadPolicyEngine",
+            policy_name="GatewayReadPolicyEngine",
+            roles=[self.gateway.role.role_name],
+            policy_document=iam.PolicyDocument(
+                statements=[
+                    iam.PolicyStatement(
+                        actions=["bedrock-agentcore:GetPolicyEngine"],
+                        resources=[policy_engine.policy_engine_arn],
+                    ),
+                    iam.PolicyStatement(
+                        actions=[
+                            "bedrock-agentcore:AuthorizeAction",
+                            "bedrock-agentcore:PartiallyAuthorizeActions",
+                        ],
+                        resources=[
+                            policy_engine.policy_engine_arn,
+                            (
+                                f"arn:aws:bedrock-agentcore:{stack.region}:{stack.account}"
+                                ":gateway/*"
+                            ),
+                        ],
+                    ),
+                    iam.PolicyStatement(
+                        actions=["bedrock-agentcore:GetWorkloadAccessToken"],
+                        resources=[
+                            (
+                                f"arn:aws:bedrock-agentcore:{stack.region}:{stack.account}"
+                                ":workload-identity-directory/default"
+                            ),
+                            (
+                                f"arn:aws:bedrock-agentcore:{stack.region}:{stack.account}"
+                                ":workload-identity-directory/default/workload-identity/*"
+                            ),
+                        ],
+                    ),
+                ]
+            ),
+        )
+        cfn_gateway.add_dependency(read_engine_policy)
 
         CfnOutput(
             self, "ac_gateway_id",
