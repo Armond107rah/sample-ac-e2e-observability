@@ -4,3 +4,6 @@ strands-agents[otel]
 strands-agents-tools
 bedrock-agentcore
 aws-opentelemetry-distro>=0.18.0
+# The server imports mcp.server.fastmcp, which mcp 2.x removed.
+mcp>=1.23.0,<2
+mcp==1.30.0

@@ -5,6 +5,7 @@ from aws_cdk import (
     Stack,
     aws_bedrockagentcore as _agentcore,
     aws_bedrock_alpha as _bedrock,
+    aws_ecr_assets as ecr_assets,
     aws_iam as iam,
     CfnOutput,
     Duration,
@@ -41,12 +42,16 @@ class AgentCoreRuntime(Construct):
             "OTEL_BAGGAGE_SPAN_ATTRIBUTE_KEYS"
         )
 
-        model = _bedrock.BedrockFoundationModel.ANTHROPIC_CLAUDE_SONNET_4_5_V1_0
+        model = _bedrock.BedrockFoundationModel.ANTHROPIC_CLAUDE_SONNET_4_6
         inference_profile = _bedrock.CrossRegionInferenceProfile.from_config(
             geo_region=_bedrock.CrossRegionInferenceProfileRegion.US,
             model=model
         )
-        agent_runtime_artifact = _agentcore.AgentRuntimeArtifact.from_asset(_AGENT_DIR)
+        # AgentCore Runtime rejects images that are not linux/arm64.
+        agent_runtime_artifact = _agentcore.AgentRuntimeArtifact.from_asset(
+            _AGENT_DIR,
+            platform=ecr_assets.Platform.LINUX_ARM64,
+        )
         env_vars = {
             "BEDROCK_MODEL_ID": inference_profile.inference_profile_id,
             "AWS_REGION": stack.region,
