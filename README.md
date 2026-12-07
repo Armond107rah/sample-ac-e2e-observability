@@ -1,3 +1,25 @@
+# Following order 42 through an AWS agent
+**Site reliability case study · Armond Holman · December 2026**
+
+The agent had one job in my test: look up order 42 and tell me its status. Seven local tests passed, yet the deployed system initially could not answer. During one failure Lambda returned a 200 and the response body contained a Bedrock exception. I needed a check that would fail whenever a user received that response.
+
+I worked from the AWS sample architecture below. The caller Lambda invokes an agent runtime. The agent uses a Bedrock model and an OAuth-authenticated gateway to reach tools. Orders runs in Lambda. Weather runs on a separate MCP server. That separation gave me two independent troubleshooting questions: could the gateway discover a tool, and could the agent actually use a tool to answer a user?
+
+I used CloudFormation events to identify failed resources, CloudWatch logs to identify the Python startup failure, and a local MCP client to verify the repaired server. I then tested the live order lookup. The response said **Shipped**. A matching trace ID connected the caller’s order-42 prompt to the Orders Lambda’s tool dispatch. The repeat request passed and took 11.030 seconds at the client.
+
+[Supervisor incident report](docs/audit/README.md)
+
+## Study the investigation in order
+
+- [1. Establish a baseline](docs/lessons/01-baseline.md)
+- [2. Locate the first failed infrastructure resource](docs/lessons/02-deployment.md)
+- [3. Recover a weather server that failed at startup](docs/lessons/03-runtime.md)
+- [4. Read the error inside a successful Lambda invocation](docs/lessons/04-model-access.md)
+- [5. Prove which service handled the request](docs/lessons/05-live-evidence.md)
+- [6. Verify recovery and close out](docs/lessons/06-recovery.md)
+
+## Original sample guide
+
 # AgentCore Observability Demo
 
 A sample application that deploys a [Strands](https://github.com/strands-agents/sdk-python)-based AI agent on Amazon Bedrock AgentCore Runtime with end-to-end observability. The agent connects to MCP tools through AgentCore Gateway, authenticates via OAuth2 (Cognito) through AgentCore Identity, and emits distributed traces (X-Ray) and application logs (CloudWatch vended logs).
